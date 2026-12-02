@@ -2,8 +2,20 @@
   "mcpServers": {
     "graphify": {
       "command": "graphify-mcp",
-      "args": ["graphify-out/graph.json"],
+      "args": [
+        "graphify-out/graph.json"
+      ],
       "env": {}
+    },
+    "azure": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@azure/mcp@latest",
+        "server",
+        "start"
+      ]
     }
   }
 }
