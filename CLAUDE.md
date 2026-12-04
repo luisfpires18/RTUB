@@ -3,14 +3,13 @@
 Traffic controller. Routing rules only. Detailed standards live in the docs linked below — read them on demand, do not copy them here.
 
 ## Read first
-0. The shared workflow (authorization, Codex review, merging). If it cannot be fetched, say so and stop:
-   `gh api repos/luisfpires18/ai-workflow/contents/WORKFLOW.md -H "Accept: application/vnd.github.raw"` (same for `REVIEW.md`, `OWNER.md`). Then `.ai/PROJECT.md`: how it maps onto this repository, and the only skills to use.
-1. `.ai/STATE.md` — current phase, branch, task, blockers. **Always read at session start.**
-2. `docs/architecture/system-index.md` — where things live.
-3. Task-relevant doc from the map below. Nothing else by default.
+1. `docs/architecture/system-index.md` — where things live.
+2. Task-relevant doc from the map below. Nothing else by default.
 
 ## Stack
 ASP.NET Core on .NET 10 (minimal-API endpoints + a few controllers) · EF Core 10 · SQLite · ASP.NET Identity · PWA (service worker + Web Push) · React 19 + Vite shell (`/`, `/privacy`, `/profile`, `/request`, `/login`, `/music`, `/events`, `/news`, `/rehearsals`, `/gallery`, `/roles`, `/members`, `/members/hierarchy`, `/leaderboard`, `/inventory`, `/shop`, `/documentation`, `/logistics`, `/treasury` + `/treasury/{reports,calotes,mbway,nerba}`, `/requests`, `/questions`, `/members/map`, `/hall-of-fame`, `/naipes`, `/naipes/config`, `/trintuna`, `/meetings`, `/messages`, `/emails`, `/notifications`, `/users`, `/owner/tracing`, `/owner/dashboard`, `/owner/db`, `/pending-actions`, `/forgot-password`, `/reset-password`, `/confirm-email`, `/share`; `/Error` is a server static page; subpaths and owner list in `Program.cs`) · Cloudflare R2 object storage · xUnit + Moq + FluentAssertions.
+
+Repository: https://github.com/luisfpires18/rtub (public). Hosting: Azure.
 
 Clean Architecture: `RTUB.Core` (entities/enums) → `RTUB.Application` (services, repositories, EF Core) → `RTUB.Web` (host, endpoints, controllers, React portal).
 
@@ -20,11 +19,11 @@ Clean Architecture: `RTUB.Core` (entities/enums) → `RTUB.Application` (service
 - Verify Graphify findings against source before changing code. Never re-scan the repo to answer a scoped question.
 - Load only the skills the current task needs.
 - Caveman/concise execution: do the work, skip the narration. Report outcomes, not plans.
-- Keep `CLAUDE.md` and `.ai/STATE.md` small. New durable detail belongs in a focused doc or ADR, not here.
+- Keep `CLAUDE.md` small. New durable detail belongs in a focused doc or ADR, not here.
 
 ## Change rules
 - **Preserve behavior** unless the task explicitly changes it.
-- **No opportunistic refactoring.** Unrelated findings get one line in `.ai/STATE.md` (Deferred), not a fix.
+- **No opportunistic refactoring.** Unrelated findings are reported, not fixed.
 - Stay inside the requested scope. Out-of-scope problems get recorded, not solved.
 - `ApplicationDbContext` is a partial class split across files — edit the right partial.
 - EF Core: one context per operation via `IDbContextFactory<ApplicationDbContext>`.
@@ -34,7 +33,6 @@ Clean Architecture: `RTUB.Core` (entities/enums) → `RTUB.Application` (service
 - `master` = production. A `dev → master` PR (merged with a **merge commit**) is a release → Deploy • PROD. Root `VERSION` (SemVer) must go up.
 - After **every** production release, and after every `hotfix/*` → `master`, merge `master` back into `dev`, then bump `dev`'s `VERSION` to the next unreleased version (2.0.0 released → 2.0.1, or 2.1.0/3.0.0 if planned) — never leave `dev` on a released number.
 - Branch name: `<type>/<NNN>/<slug>` — `NNN` is the next unused number in the global sequence. Rules for every React module (testing, schema, wording): `docs/react-portal-pilot.md`.
-- An owner-started Issue (or milestone run) authorizes, for its own branch: push, open and update its draft PR, run the Codex review, make its corrections, and merge into `dev` on Codex ACCEPTED (this deploys DEV, where the owner tests).
 - Never, without the owner's explicit request: release `dev → master` (PROD), hotfixes to `master`, touch remotes, delete branches other than a merged task branch, or force-push.
 - Never discard or reset pre-existing working-tree changes.
 
@@ -47,6 +45,7 @@ Run only what the change can break.
 - Application code → `dotnet build`, then the affected test project(s).
 - Full `dotnet test` only when the change is broad or before shipping.
 - Always: `git diff --check`, secret scan, review final `git diff` and `git status`.
+- Pre-push gate: `.ai/checks.sh` (run by `scripts/gate.py`). CI (`ci.yml`) runs on PRs.
 - Rebuild Graphify (`graphify extract . --code-only`) only when application structure changes — not for docs/tooling edits.
 
 ## Authoritative docs
