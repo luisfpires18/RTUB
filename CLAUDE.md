@@ -1,92 +1,65 @@
-# CLAUDE.md — RTUB
+# RTUB
 
-Traffic controller. Routing rules only. Detailed standards live in the docs linked below — read them on demand, do not copy them here.
+Web platform and installable PWA of the Real Tuna Universitária de Bragança: public site plus the members' area.
+Repository: https://github.com/luisfpires18/RTUB (public). Hosting: Azure App Service (`rtub-dev`, `rtub`).
+Stack: ASP.NET Core on .NET 10 (minimal-API endpoints, a few controllers), EF Core 10 + SQLite, ASP.NET Identity, React 19 + Vite portal (Node 22), PWA with Web Push, Cloudflare R2, xUnit v3 + Moq + FluentAssertions.
+Layers: `RTUB.Core` (entities, enums) → `RTUB.Application` (services, repositories, EF Core) → `RTUB.Web` (host, endpoints, React portal in `portal/`).
+Integration branch: `dev` (GitHub default). Production branch: `master`.
 
-## Read first
-1. `docs/architecture/system-index.md` — where things live.
-2. Task-relevant doc from the map below. Nothing else by default.
+## Repository rules
+- Never, without the owner's explicit request: release `dev → master`, hotfix to `master`, touch remotes, force-push, or delete a branch other than a merged task branch.
+- Never discard or reset working-tree changes that were there before you started.
+- Only GitHub Actions deploys. Never publish by hand or from Visual Studio.
+- The repository stays secret-free: no passwords, keys, tokens, VAPID private keys or secret-bearing connection strings in any tracked file. Placeholders only. `appsettings.Development.json` is tracked, so secrets go in user-secrets locally and Azure App Settings for DEV/PROD. Check `git diff` for secrets before finishing.
+- Never drop the v1 messaging tables (`docs/react-messages.md`). Other schema rules and the never-drop list: `docs/db-cleanup-inventory.md`.
+- Removed modules (games, bets, MyTuno, images, labels) stay removed.
+- Preserve behaviour unless the task changes it. No unrelated refactoring: an unrelated finding becomes a GitHub issue.
+- Branch name: `<type>/<NNN>/<slug>` (`feat`, `fix`, `chore`); `NNN` is the next unused number in the global sequence.
 
-## Stack
-ASP.NET Core on .NET 10 (minimal-API endpoints + a few controllers) · EF Core 10 · SQLite · ASP.NET Identity · PWA (service worker + Web Push) · React 19 + Vite shell (`/`, `/privacy`, `/profile`, `/request`, `/login`, `/music`, `/events`, `/news`, `/rehearsals`, `/gallery`, `/roles`, `/members`, `/members/hierarchy`, `/leaderboard`, `/inventory`, `/shop`, `/documentation`, `/logistics`, `/treasury` + `/treasury/{reports,calotes,mbway,nerba}`, `/requests`, `/questions`, `/members/map`, `/hall-of-fame`, `/naipes`, `/naipes/config`, `/trintuna`, `/meetings`, `/messages`, `/emails`, `/notifications`, `/users`, `/owner/tracing`, `/owner/dashboard`, `/owner/db`, `/pending-actions`, `/forgot-password`, `/reset-password`, `/confirm-email`, `/share`; `/Error` is a server static page; subpaths and owner list in `Program.cs`) · Cloudflare R2 object storage · xUnit + Moq + FluentAssertions.
+## Gotchas
+- `ApplicationDbContext` is a partial class split across files. Edit the right partial.
+- EF Core: one context per operation through `IDbContextFactory<ApplicationDbContext>`.
+- The portal build `src/RTUB.Web/wwwroot/portal` is committed and published as-is. Rebuild it and commit it with every portal source change.
+- `global.json` selects the Microsoft Testing Platform runner, so `dotnet test` takes `--project <path>`.
+- A plain `dotnet run` writes to `src/RTUB.Web/app.db` and uses whatever your user-secrets hold. Use the `Local` launch profile.
+- An empty database needs the `AdminUser:Password` user-secret on first start (`README.md` → *Getting started*).
+- Graphify (`graphify-out/`, git-ignored, read by the `graphify` MCP server in `.mcp.json`): use `graphify explain "<sym>"` and `graphify affected "<sym>"`, not `graphify query`. The graph has no edge across HTTP, so grep for portal `fetch` calls to `/api/*`. Verify findings against source. Rebuild with `graphify extract . --code-only` only when application structure changes.
 
-Repository: https://github.com/luisfpires18/rtub (public). Hosting: Azure.
+## Run and test
+```bash
+# Run locally: http://localhost:5178, database .local/app.db, no real storage or mail
+dotnet run --project src/RTUB.Web/RTUB.csproj --launch-profile Local
 
-Clean Architecture: `RTUB.Core` (entities/enums) → `RTUB.Application` (services, repositories, EF Core) → `RTUB.Web` (host, endpoints, controllers, React portal).
+# Build, then the test project the change affects
+dotnet build RTUB.sln --no-restore --configuration Debug
+dotnet test --project tests/RTUB.Core.Tests --no-build --configuration Debug
+dotnet test --project tests/RTUB.Application.Tests --no-build --configuration Debug
 
-## Context discipline
-- Architecture / cross-layer tracing (callers, blast radius, layering): `graphify explain "<sym>"` and `graphify affected "<sym>"` first, while `graphify-out/` is current. Not `graphify query` — it is lexical and noisy.
-- Exact symbols, config, packages, and anything crossing the C#↔TypeScript boundary (portal `fetch` calls to `/api/*`): `grep` / targeted reads first. The graph has no edge across HTTP.
-- Verify Graphify findings against source before changing code. Never re-scan the repo to answer a scoped question.
-- Load only the skills the current task needs.
-- Caveman/concise execution: do the work, skip the narration. Report outcomes, not plans.
-- Keep `CLAUDE.md` small. New durable detail belongs in a focused doc or ADR, not here.
+# All four suites (slow; CI runs them on every PR)
+dotnet test --configuration Release
 
-## Change rules
-- **Preserve behavior** unless the task explicitly changes it.
-- **No opportunistic refactoring.** Unrelated findings are reported, not fixed.
-- Stay inside the requested scope. Out-of-scope problems get recorded, not solved.
-- `ApplicationDbContext` is a partial class split across files — edit the right partial.
-- EF Core: one context per operation via `IDbContextFactory<ApplicationDbContext>`.
+# React portal, from src/RTUB.Web
+npm run check:portal
+npm run build:portal
 
-## Git model
-- `dev` = GitHub default + integration branch. `feat`/`fix`/`chore` branches merge into `dev` → Deploy • DEV.
-- `master` = production. A `dev → master` PR (merged with a **merge commit**) is a release → Deploy • PROD. Root `VERSION` (SemVer) must go up.
-- After **every** production release, and after every `hotfix/*` → `master`, merge `master` back into `dev`, then bump `dev`'s `VERSION` to the next unreleased version (2.0.0 released → 2.0.1, or 2.1.0/3.0.0 if planned) — never leave `dev` on a released number.
-- Branch name: `<type>/<NNN>/<slug>` — `NNN` is the next unused number in the global sequence. Rules for every React module (testing, schema, wording): `docs/react-portal-pilot.md`.
-- Never, without the owner's explicit request: release `dev → master` (PROD), hotfixes to `master`, touch remotes, delete branches other than a merged task branch, or force-push.
-- Never discard or reset pre-existing working-tree changes.
+# Pre-merge checks: restore, Debug build, Core and Application tests, portal checks
+.ai/checks.sh
+```
+`.ai/checks.sh` does not run `RTUB.Web.Tests`, `RTUB.Integration.Tests`, the Release build or `npm run build:portal`. Run those yourself when the change touches them.
+Docs or tooling changes need no test suite, except that `tests/RTUB.Web.Tests/Deployment/` lints the Markdown docs, workflows and scripts.
 
-## Security
-Repository stays **secret-free**. Never commit passwords, API keys, access tokens, OAuth secrets, private keys, VAPID private keys, production credentials, or secret-bearing connection strings. Synthetic placeholders only. Inspect `git diff` for accidental secrets before finishing.
+## Release and deploy
+- Merge into `dev` → **Deploy • DEV** (`rtub-dev`).
+- Release: raise the root `VERSION` (SemVer), then merge `dev → master` with a **merge commit** → **Deploy • PROD** (`rtub`).
+- After every production release and every `hotfix/*` → `master`: merge `master` back into `dev`, then raise `dev`'s `VERSION` to the next unreleased number. Never leave `dev` on a released version.
+- **Rollback • PROD** redeploys an archived version without rebuilding. `GET /api/version` reports the running version and commit.
+- Full runbook (release, rollback, hotfix, database restore, member release notes in `releases/<VERSION>.json`): `docs/release-and-rollback.md`.
 
-## Validation — change-aware
-Run only what the change can break.
-- Docs/tooling/config only → parse/lint the touched files. No test suite.
-- Application code → `dotnet build`, then the affected test project(s).
-- Full `dotnet test` only when the change is broad or before shipping.
-- Always: `git diff --check`, secret scan, review final `git diff` and `git status`.
-- Pre-push gate: `.ai/checks.sh` (run by `scripts/gate.py`). CI (`ci.yml`) runs on PRs.
-- Rebuild Graphify (`graphify extract . --code-only`) only when application structure changes — not for docs/tooling edits.
-
-## Authoritative docs
-| Topic | Source |
-| --- | --- |
-| Backend / C# / EF Core standards | `docs/backend-practices.md` |
-| Frontend basics (React only) | `docs/frontend-practices.md` |
-| PWA, service worker, push | `docs/pwa-practices.md` |
-| React portal shell (route ownership, module rules, login, member shell) | `docs/react-portal-pilot.md` |
-| Who can do what, per page (overview; detail under `## Permissions` in each page doc) | `docs/permissions.md` |
-| React Music area (API, rules, data audit) | `docs/react-music.md` |
-| React Gallery (API, visibility, data audit) | `docs/react-gallery.md` |
-| React Events (API, visibility, enrollment, data audit) | `docs/react-events.md` |
-| React Rehearsals (API, presenças/attendance, data audit) | `docs/react-rehearsals.md` |
-| React Órgãos Sociais (API, RGI, management rules) | `docs/react-governance.md` |
-| React Members (directory, hierarchy, member admin) | `docs/react-members.md` |
-| Member activity status (active / Reformado rules, reconciliation) | `docs/member-activity-status.md` |
-| React Classificação (`/leaderboard`: scoring, comments) | `docs/react-leaderboard.md` |
-| React Inventário: Instrumentos (`/inventory`) | `docs/react-inventory.md` |
-| React Loja (`/shop`: products, reservations) | `docs/react-shop.md` |
-| React Documentação (`/documentation`: folders, files, storage) | `docs/react-documentation.md` |
-| React Logística (`/logistics`: boards, Kanban, reminders) | `docs/react-logistics.md` |
-| React Tesouraria (`/treasury`: reports, calotes, MBWay, Nerba) | `docs/react-treasury.md` |
-| React Novidades (`/news`: public posts wall, drafts, publish) | `docs/react-news.md` |
-| React Pedidos + Perguntas (`/requests`, `/questions`) | `docs/react-requests-questions.md` |
-| React profile editor, members map, Hall of Fame (`/profile`, `/members/map`, `/hall-of-fame`) | `docs/react-member-area.md` |
-| React Naipes (`/naipes`, `/naipes/config`: instrument media, comments, settings) | `docs/react-naipes.md` |
-| React Trintuna (`/trintuna`: gatherings, date poll, presence) | `docs/react-trintuna.md` |
-| React Reuniões (`/meetings`: meetings, atas, requests, permission matrix) | `docs/react-meetings.md` |
-| React Owner tools (`/emails`, `/notifications`, `/users`, `/owner/tracing`, `/owner/dashboard`, `/owner/db`: Owner only) | `docs/react-owner-operations.md` |
-| React password recovery / email confirmation, `/Error`, `/share` (Web Share Target, 053) | `docs/react-identity.md` |
-| PWA manifest members and the PWABuilder decisions (053) | `docs/pwa-practices.md` → *PWABuilder report card* |
-| React As minhas ações pendentes (`/pending-actions`: panels, eligibility, dismissal, landing) | `docs/react-pending-actions.md` |
-| React Push v2 (`/profile` push opt-in / opt-out, `/api/push`, service-worker push handlers) | `docs/react-push-v2.md` |
-| Push catalogue (every push by area, the page a tap opens, deep-link rules, planned per-category opt-out) | `docs/push-notifications.md` |
-| React Mensagens (`/messages`: Messaging v2 on the preserved v1 tables — never drop them; privacy, tracing redaction) | `docs/react-messages.md` |
-| Database schema notes (drop rules, never-drop list, removed tables, pending `PostMedia` decision) | `docs/db-cleanup-inventory.md` |
-| R2 storage & database backups | `docs/cloudflare-r2-and-database-backups.md` |
-| CI/CD, Azure DEV & production deploy | `docs/ci-cd-and-azure-environments.md` |
-| Settings per environment, user-secrets / App Settings audit, VAPID keys | `docs/configuration-runbook.md` |
-| Releases, versions, rollback, DB restore, member release notes (`releases/<VERSION>.json`, optional: write one to announce a release) | `docs/release-and-rollback.md` |
-| Performance gate (budgets, deferred perf findings) | `docs/performance-gate.md` |
-| Repository routing map | `docs/architecture/system-index.md` |
-| Architecture decisions (ADRs) | `docs/architecture/adr/` |
+## Docs
+Read `docs/architecture/system-index.md` first: it maps every area to its files and docs. Read only the doc the task needs.
+- Each React module: `docs/react-<module>.md` (API, permissions, rules). Rules for every module: `docs/react-portal-pilot.md`.
+- Standards: `docs/backend-practices.md`, `docs/frontend-practices.md`, `docs/pwa-practices.md`.
+- Permissions overview: `docs/permissions.md`. Push catalogue: `docs/push-notifications.md`. Member activity status: `docs/member-activity-status.md`.
+- Settings per environment, user-secrets, VAPID keys: `docs/configuration-runbook.md`.
+- CI/CD and Azure environments: `docs/ci-cd-and-azure-environments.md`. R2 storage and backups: `docs/cloudflare-r2-and-database-backups.md`.
+- Performance budgets: `docs/performance-gate.md`. Architecture decisions: `docs/architecture/adr/`.

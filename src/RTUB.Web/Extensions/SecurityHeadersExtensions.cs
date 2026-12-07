@@ -24,7 +24,7 @@ public static class SecurityHeadersExtensions
         // Content-Security-Policy is ENFORCED, with no 'unsafe-inline' and no
         // 'unsafe-eval': browser-served markup has no eval, no inline <script> block, no inline
         // on* handler attribute, no inline <style> block and no style="..." attribute. Every source in the policy is evidence-based - see
-        // ContentSecurityPolicyBuilder and .ai/STATE.md for the per-directive justification.
+        // ContentSecurityPolicyBuilder for the per-directive justification.
         //
         // It is emitted on HTML DOCUMENT responses only, deliberately. A CSP header served with
         // a worker script governs that worker's own execution context, and RTUB's service

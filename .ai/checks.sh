@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Pre-push gate for this repository. scripts/gate.py runs the integration
-# branch's copy of this file inside the task's worktree, so a branch cannot
-# weaken its own checks. Fast, deterministic, non-interactive; no full build.
+# Project checks. The ai-workflow runner runs this on the PR branch before merge.
+# Fast, deterministic, non-interactive; no full build.
 # Not run here: RTUB.Integration.Tests, RTUB.Web.Tests (slow, CI covers them),
 # the Release build and `npm run build:portal`.
 set -euo pipefail

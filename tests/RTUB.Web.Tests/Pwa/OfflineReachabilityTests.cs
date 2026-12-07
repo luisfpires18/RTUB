@@ -15,8 +15,7 @@ namespace RTUB.Web.Tests.Pwa;
 /// The fix probes <c>/health</c>, which service-worker.js keeps network-only, so a cached 200
 /// can never stand in for a live one. These are source-level scans for the same reason the
 /// neighbouring service-worker tests are: the behaviour runs on a page served from a cache
-/// with no origin, which no test host reproduces. The runtime proof is the browser run
-/// recorded in .ai/STATE.md.
+/// with no origin, which no test host reproduces. The runtime proof is a manual browser run.
 /// </summary>
 public class OfflineReachabilityTests
 {
